@@ -1,0 +1,47 @@
+---
+description: Next.js API surface, createRouter pattern, controllers, and services
+globs: apps/web/src/app/api/**/*.ts,apps/web/src/server/**/*.ts
+alwaysApply: false
+---
+
+# API and server conventions (`apps/web`)
+
+## Stack
+
+- HTTP is **Next.js Route Handlers** under `src/app/api/**/route.ts` (Vercel-compatible). No standalone Express process.
+
+## Layers
+
+| Layer | Path | Role |
+|-------|------|------|
+| HTTP entry | `src/app/api/.../route.ts` | Export `GET`, `POST`, etc. only; no business logic. |
+| Route wiring | `src/server/routes/*.router.ts` | `createRouter()` chain → `build()` → exported handler map. |
+| HTTP helper | `src/server/http/*` | `createRouter`, `ApiHandler`, `ApiMiddleware`, `RouteHandlerContext`. |
+| Controller | `src/server/controllers/*.controller.ts` | Map request + context to `Response` / `NextResponse`. |
+| Service | `src/server/services/*.service.ts` | Data and domain logic; no Next imports unless unavoidable. |
+
+## URL ↔ file mapping
+
+- `/api/users` → `src/app/api/users/route.ts`
+- `/api/workshops/:id` → `src/app/api/workshops/[id]/route.ts`
+
+## Router module (per resource)
+
+1. In `src/server/routes/<name>.router.ts`, chain methods on `createRouter<ParamType>()` (use `ParamType` when the segment has dynamic params, e.g. `{ id: string }`).
+2. Optional: `.use(async (req, ctx, next) => { ...; return next(); })` for middleware (Express-style `next()`).
+3. Call `.build()`, assert required methods if needed, export a small object (e.g. `usersHandlers`) with `GET` / `POST` / …
+4. Re-export from `src/server/routes/index.ts` when it helps discovery.
+
+## Route handler file
+
+- Import the built handlers object and re-export: `export const { GET, POST } = fooHandlers;`
+- Do not implement logic inline; delegate to the router module.
+
+## Controllers
+
+- Signature: `(req: NextRequest, ctx: RouteHandlerContext<P>)` → `Response` or `Promise<Response>`.
+- `ctx.params` is a **Promise** (App Router). Await inside the controller when you need route params.
+
+## Services
+
+- Plain functions or small modules; keep side effects and I/O here; controllers stay thin.

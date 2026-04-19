@@ -1,0 +1,15 @@
+node_modules
+.next
+out
+dist
+build
+.turbo
+.env
+.env*.local
+.DS_Store
+*.log
+.cursor/mcp.json
+.vercel
+coverage
+.eslintcache
+.idea
